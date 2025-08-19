@@ -9,7 +9,10 @@ export default function Summary({ data }: { data: UploadSummary }) {
           <strong>Total Rows:</strong> {data.total}
         </li>
         <li>
-          <strong>Successfully Imported:</strong> {data.success}
+          <strong>Contacts Created:</strong> {data.contacts_success}
+        </li>
+        <li>
+          <strong>Leads Created:</strong> {data.leads_success}
         </li>
         <li>
           <strong>Duplicates:</strong> {data.duplicates}
@@ -21,6 +24,7 @@ export default function Summary({ data }: { data: UploadSummary }) {
           <strong>Runtime:</strong> {data.time.toFixed(2)} seconds
         </li>
       </ul>
+
       {data.errors.length > 0 && (
         <div style={{ marginTop: 16 }}>
           <h3>Error Details</h3>

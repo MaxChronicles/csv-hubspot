@@ -3,12 +3,6 @@ from typing import Optional, List
 
 REQUIRED_COLUMNS = ["name", "email", "company", "phone"]
 
-# class Lead(BaseModel):
-#     name: str
-#     email: EmailStr
-#     company: str
-#     phone: str
-
 class RowError(BaseModel):
     row: int
     email: Optional[str] = None
@@ -16,7 +10,8 @@ class RowError(BaseModel):
 
 class UploadSummary(BaseModel):
     total: int
-    success: int
+    contacts_success: int
+    leads_success: int
     duplicates: int
     errors: List[RowError]
     time: float

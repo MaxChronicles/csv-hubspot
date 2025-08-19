@@ -1,9 +1,15 @@
-export type RowError = { row: number; email?: string; error: string };
-export type UploadSummary = {
+export interface RowError {
+  row: number;
+  email?: string;
+  error: string;
+}
+
+export interface UploadSummary {
+  filename: string;
   total: number;
-  success: number;
+  contacts_success: number;
+  leads_success: number;
   duplicates: number;
   errors: RowError[];
   time: number;
-  filename: string;
-};
+}

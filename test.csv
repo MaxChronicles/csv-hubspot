@@ -1,0 +1,11 @@
+name,email,company,phone
+Alice Smith,,Example Corp,555-1111
+Alice Smith,alice@example.com,Example Corp,555-1134
+Alice Smith,alice@example.com,Example Corp,555-1111
+Alice Smith,alice@example1.com,Example Corp,555-1111
+,alice@example.com,Example Corp,555-1111
+,,,
+Alice Smith,alice1@example.com,,555-1111
+Alice Smith,alice@example.com,Example Corp,
+Bob Jones,bob+dupe,Dupe Inc,555-2222
+Charlie Brown,charlie@yahoo.com,Error Co,555-3333

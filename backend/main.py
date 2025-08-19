@@ -8,7 +8,7 @@ from typing import Set
 from models import UploadSummary, RowError
 from utils import iter_csv_rows, is_valid_email
 from logger import log_row
-from services.hubspot import create_contacts_batch, create_contacts_sequential
+from services.hubspot import create_contacts_batch, create_contacts_sequential, create_lead, create_leads_batch
 
 load_dotenv()
 
@@ -38,7 +38,7 @@ async def upload_csv(file: UploadFile = File(...), method: str = Form("batch")):
         raise HTTPException(status_code=400, detail=str(e))
 
     seen_emails: Set[str] = set()
-    success = duplicates = 0
+    contacts_success = leads_success = duplicates = 0
     errors: list[RowError] = []
     valid_contacts = []
     
@@ -68,7 +68,7 @@ async def upload_csv(file: UploadFile = File(...), method: str = Form("batch")):
         if row_errors:
             for err in row_errors:
                 errors.append(RowError(row=idx, email=email or None, error=err))
-                log_row(idx, email or None, "error", err)
+                log_row(idx, name or None, email or None, None, "error", err)
             continue
 
         # Adding to seen emails and appending current contact's details to valid_contacts
@@ -84,48 +84,56 @@ async def upload_csv(file: UploadFile = File(...), method: str = Form("batch")):
     ####################
     #     CONTACTS     #
     ####################
-    # Sequential version
     if method == "sequential":
         results = await create_contacts_sequential(valid_contacts)
         for res in results:
-            log_row(res["row"], res["email"], res["status"], res["message"])
+            log_row(res["row"], res["name"], res["email"], res["status"], res.get("id", "N/A"), res.get("message", ""))
+
             if res["status"] == "success":
-                success += 1
+                contacts_success += 1
+                if "id" in res:
+                    lead_res = await create_lead(res["id"], res["name"])
+                    log_row(res["row"], res["name"], res["email"], lead_res["status"], res.get("id", "N/A"), lead_res["message"])
+                    if lead_res["status"] == "success":
+                        leads_success += 1
+                    else:
+                        errors.append(RowError(row=res["row"], email=res["email"], error=lead_res["message"]))
             elif res["status"] == "duplicate":
                 duplicates += 1
+                errors.append(RowError(row=res["row"], email=res["email"], error="Duplicate Contact in HubSpot"))
             else:
                 errors.append(RowError(row=res["row"], email=res["email"], error=res["message"]))
-    else:
-    # Batch version
-        for i in range(0, len(valid_contacts), BATCH_SIZE):
-            chunk = valid_contacts[i:i + BATCH_SIZE]
-            batch_results = await create_contacts_batch(chunk)
-            status = batch_results.get("status")
-            message = batch_results.get("message")
-            row = batch_results.get("row")
-            email = batch_results.get("email")
 
-            if status == "success":
-                for contact in chunk:
-                    log_row(contact.get("row"), contact["email"], "success", message)
-                    success += 1
-            elif status == "duplicate":
-                for contact in chunk:
-                    log_row(contact.get("row"), contact["email"], "duplicate", message)
+    else:
+        results = await create_contacts_batch(valid_contacts)
+
+        for res in results:
+            log_row(res["row"], res["name"], res["email"], res["status"], res.get("id", "N/A"), res.get("message", ""))
+            if res["status"] == "success":
+                contacts_success += 1
+            elif res["status"] == "duplicate":
+                duplicates += 1
+                errors.append(RowError(row=res["row"], email=res["email"], error="Duplicate Contact in Hubspot"))
             else:
-                if row is not None and email is not None:
-                    log_row(row, email, "error", message)
-                    errors.append(RowError(row=row, email=email, error=message))
-                else:
-                    for contact in chunk:
-                        log_row(contact.get("row"), contact["email"], "error", message)
-                        errors.append(RowError(row=contact.get("row"), email=contact["email"], error=message))
-    
+                errors.append(RowError(row=res["row"], email=res["email"], error=res["message"]))
+
+        new_contacts = [c for c in results if c["status"] == "success" and "id" in c]
+        lead_results = await create_leads_batch(new_contacts)
+
+        for res in lead_results:
+            log_row(res["row"], res["name"], res["email"], res["status"], res.get("id", "N/A"), res["message"])
+            if res["status"] == "success":
+                leads_success += 1
+            else:
+                errors.append(RowError(row=res["row"], email=res["email"], error=res["message"]))
+
     elapsed_time = time.time() - start_time
     print(f"CSV upload and processing took {elapsed_time:.2f} seconds")
+
     return UploadSummary(
         total=counts.get("total", 0),
-        success=success,
+        contacts_success=contacts_success,
+        leads_success=leads_success,
         duplicates=duplicates,
         errors=errors,
         time=elapsed_time,
